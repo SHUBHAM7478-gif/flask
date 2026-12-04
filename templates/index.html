@@ -1,20 +1,16 @@
-<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="X-UA-Compatible" content="ie=edge">
-    <title>HTML 5 Boilerplate</title>
-    <link rel="stylesheet" href="style.css">
-  </head>
-  <body>
-    <h2>Welcome To Flask Tutorial</h2>
-    <h2>Hello {{name}} </h2>
-    <h2>Course: {{course}} </h2>
-    <h2>City: {{city}} </h2>
-    <p>
-        Default code has been
-        loaded into the Editor.
-    </p>
-  </body>
-</html>
+{% extends "base.html" %} {% block title %}Home - MyWebsite{% endblock title %}
+{% block content %}
+<div class='container'>
+  <h1>Welcome To Flask Tutorial</h1>
+  <hr>
+  {% if is_logged %}
+  <h2>Hello {{name}}</h2>
+  {% endif %}
+  <h2>Course: {{course}}</h2>
+  <h2>City: {{city}}</h2>
+<hr>
+  <button onclick="showMsg()" class="btn btn-danger">Click Me</button>
+  <img src="{{url_for('static', filename='images/ghost.jpg')}}" alt="ghost" />
+  <p>Default code has been loaded into the Editor.</p>
+</div>
+{% endblock content %}

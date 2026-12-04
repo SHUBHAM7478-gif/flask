@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+
+{% block title %}Register - MyWebsite{% endblock title %}
+
+{% block content %}
+<section class="register-wrapper py-5">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-lg-10 col-xl-9">
+        <div class="register-card row g-0 overflow-hidden">
+
+          <!-- Left Gradient Panel -->
+          <div class="col-md-5 brand-panel d-none d-md-flex flex-column justify-content-between p-5 text-white">
+            <div>
+              <span class="badge-pill-custom">JOIN US TODAY</span>
+              <h2 class="fw-bold mt-3">Start building something great.</h2>
+              <p class="opacity-75 mt-2">Create your free account to unlock all features and connect with our community.</p>
+            </div>
+            <div class="small opacity-75">
+              &bull; Fast &amp; secure setup<br>
+              &bull; Free forever plan available
+            </div>
+          </div>
+
+          <!-- Right Form Panel -->
+          <div class="col-md-7 bg-white p-4 p-md-5">
+            <h1 class="h3 fw-bold mb-1">Create an Account</h1>
+            <p class="text-muted small mb-4">Fill in your details below to register.</p>
+
+            <form action="{{ url_for('register') }}" method="POST" class="row g-3">
+              <div class="col-sm-6">
+                <div class="form-floating">
+                  <input type="text" class="form-control custom-input" id="firstName" name="first_name" placeholder="First Name" required>
+                  <label for="firstName">First Name</label>
+                </div>
+              </div>
+
+              <div class="col-sm-6">
+                <div class="form-floating">
+                  <input type="text" class="form-control custom-input" id="lastName" name="last_name" placeholder="Last Name" required>
+                  <label for="lastName">Last Name</label>
+                </div>
+              </div>
+
+              <div class="col-sm-8">
+                <div class="form-floating">
+                  <input type="email" class="form-control custom-input" id="email" name="email" placeholder="Email Address" required>
+                  <label for="email">Email Address</label>
+                </div>
+              </div>
+
+              <div class="col-sm-4">
+                <div class="form-floating">
+                  <input type="number" class="form-control custom-input" id="age" name="age" placeholder="Age" min="13" max="120" required>
+                  <label for="age">Age</label>
+                </div>
+              </div>
+
+              <div class="col-12 mt-4">
+                <button type="submit" class="btn btn-gradient w-100 py-3 fw-semibold">
+                  Register &rarr;
+                </button>
+              </div>
+            </form>
+
+            <p class="text-center text-muted small mt-4 mb-0">
+              Already have an account? <a href="#" class="fw-semibold text-decoration-none">Log in</a>
+            </p>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock content %}

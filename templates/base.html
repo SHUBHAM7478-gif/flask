@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}MyWebsite{% endblock title %}</title>
+
+  <!-- Bootstrap 5 CSS (use local file in static/css/bootstrap.min.css OR the CDN below) -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap.min.css') }}">
+  
+  <!-- Custom CSS loaded AFTER Bootstrap so your overrides work -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="d-flex flex-column min-vh-100">
+
+  {% include "components/header.html" %}
+
+  <main class="flex-grow-1">
+    {% block content %}
+    {% endblock content %}
+  </main>
+  {% with messages = get_flashed_messages()%}
+    {%if messages%}
+      {% for message in messages %}
+        <div>{{message}}</div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
+  {% include "components/footer.html" %}
+
+  <!-- Bootstrap 5 JS Bundle (required for navbar toggler, dropdowns, alerts) -->
+  <script src="https://jsdelivr.net" crossorigin="anonymous"></script>
+  <script src="{{ url_for('static', filename='js/scripts.js') }}"></script>
+</body>
+</html>
