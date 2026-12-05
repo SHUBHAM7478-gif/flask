@@ -1,84 +1,118 @@
 from flask import Flask, render_template, request, redirect, flash, url_for
-
+from flask import jsonify
+from users.routes import users_bp
+from flask_sqlalchemy import SQLAlchemy
 
 app = Flask(__name__)
-app.secret_key="Change-this-in-prod"
 
+#   LINK SQLALCHEMY TO THE SQLITE3 DATABASE
+app.config["SQLALCHEMY_DATABASE_URI"]="sqlite:///app.db"
+db = SQLAlchemy(app)
 
-@app.errorhandler(404)
-def page_not_found(error):
-    return render_template("404.html"),404
+#   CREATE DATABASE TABLE
+class User(db.Model):
+    __tablename__="users"
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(100), nullable=False)
+    email = db.Column(db.String(120), nullable=False)
+    age = db.Column(db.Integer)
 
-
-@app.errorhandler(500)
-def internal_server_error(error):
-    return render_template("500.html"),500
-
-@app.route('/test')
-def test_500():
-    result =10/0
-    return str(result)
-
-@app.route("/")
+@app.route('/')
 def home():
-    name= "Shubham"
-    course = "B.Tech"
-    city = "Bishnupur"
-    is_logged = True
-    return render_template(
-        "index.html", 
+    return "Flask +SQlite + SQLAlchemy is working !"
+
+#-----  CREATE DATA IN THE DATABASE TABLE
+@app.route('/create-user', methods=['POST'])
+def create_user():
+    data = request.get_json() 
+    name=data.get('name')
+    email = data.get('email')
+    age = data.get('age')
+
+    user = User(
         name=name,
-        course = course,
-        city = city, 
-        is_logged=is_logged
+        email=email,
+        age=age
     )
+    db.session.add(user)
+    db.session.commit()
+    return jsonify({
+        'message':"User created successfully",
+        "user_id":user.id
+    })
 
-@app.route("/about")
-def about():
-    return render_template('about.html')
+#------ RETRIEVE DATA FROM DATABASE TABLE-----------
 
-@app.route('/contact', methods=['GET', 'POST'])
-def contact():
-    email=None
-    if request.method=='POST':
-        name=request.form.get('name')
-        email=request.form.get('email')
-        subject=request.form.get('subject')
-        message=request.form.get('message')
-
-        print('name: ', name)
-        print('email: ', email)
-        print('subject: ', subject)
-    return render_template('contact.html', name=name)
+@app.route('/get-user', methods=["GET"])
+def get_users():
+    users= User.query.all()
+    users_data = []
+    for user in users:
+        users_data.append({
+            "id":user.id,
+            "name":user.name,
+            "email":user.email,
+            "age": user.age
+        })
+    return jsonify(users_data)
 
 
-@app.route('/register', methods=['GET', 'POST'])
-def register():
-    First_Name=None
-    Lirst_Name=None
-    Email=None
-   
-    Age=None
-    if request.method=='POST':
-        First_Name=request.form.get('first_name',"").strip()
-        Last_Name=request.form.get('last_name',"").strip()
-        Email=request.form.get('email',"").strip()
-        Age=request.form.get('age')
+#------ RETRIEVE SPECIFIC DATA FROM DATABASE TABLE-----------
+@app.route('/users/<int:id>', methods=["GET"])
+def get_user(id):
+    user= db.get_or_404(User, id)    
+    return jsonify({
+        "id":user.id,
+        "name":user.name,
+        "email":user.email,
+        "age": user.age
+    })
 
-        if not First_Name or not Last_Name:
-            return "Name is Required"
-        if not Email:
-            return "Email is Required"
-        if not Age:
-            return "Age is Required"
-        if not Age.isdigit():
-            return "Age must be a Number"
-        if int(Age)<18:
-            return "Age must be greater than 18"
-        flash("Registration Successful")
-    return render_template('registration.html')
+# SHOW DATA IN HTML PAGE THROUGH RENDERING
+@app.route('/user1')
+def user_view():
+    users=User.query.all()
+    return render_template('user.html', users=users)
+
+# UPDATE EXISTING DATA IN DATABASE TABLE
+@app.route('/users-update/<int:id>', methods=['PATCH'])
+def updated_user(id):
+    data = request.get_json()
+    user = db.get_or_404(User, id)
+
+    if "name" in data:
+        user.name=data["name"]
+    if "email" in data:
+        user.email=data["email"]
+    if "age" in data:
+        user.age=data["age"]
+
+    db.session.commit()
+    return jsonify({
+        "message":"user Updated Successfully.",
+        "user":{
+            "id":user.id,
+            "name":user.name,
+            "email": user.email,
+            "age": user.age
+        }
+    })
+
+#-------DELETE DATA FROM DATABASE TABLE
+@app.route("/users/<int:id>", methods=["DELETE"])
+def delete_user(id):
+    user = db.get_or_404(User, id)
+    db.session.delete(user)
+    db.session.commit()
+
+    return jsonify({
+        "message": "User Deleted successfully"
+    })
+
 
 
 if __name__ == "__main__":
+    with app.app_context():
+        db.create_all()
     app.run(debug=True)
 
