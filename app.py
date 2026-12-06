@@ -114,7 +114,81 @@ def get_user_order(user_id):
         "orders":orders_data
     })
 
+#-----FILTER AND ORDER BY---------
 
+@app.route("/users/filter", methods=["GET"])
+def filter_user():
+    age = request.args.get("age", type=int)
+    users = User.query.filter(
+        User.age>=age
+    ).order_by(
+        User.name.asc()
+    ).all()
+    user_data = []
+    for user in users:
+        user_data.append({
+            "id":user.id,
+            "name":user.name,
+            "email":user.email,
+            "age":user.age 
+        })
+    return jsonify(user_data)
+
+
+# ---------  JOIN  ----
+@app.route('/users/orders', methods=['GET'])
+def user_orders():
+    result = db.session.query(
+        User.name,
+        Order.product,
+        Order.amount
+    ).join(
+        Order,
+        User.id == Order.user_id
+    ).all()
+    data = []
+    for name, product, amount in result:
+        data.append({
+            "user":name,
+            "products":product,
+            "amount":amount
+        })
+    return jsonify(data)
+
+
+#   -- PAGINATION-----
+@app.route('/users/page', methods=["GET"])
+def get_users():
+    page = request.args.get(
+        "page",
+        1,
+        type=int
+    )
+    per_page = request.args.get(
+        "per_page",
+        2,
+        type=int
+    )
+    pagination = User.query.paginate(
+        page=page,
+        per_page=per_page
+    )
+    users = pagination.items
+    user_data = []
+    for user in users:
+        user_data.append({
+            "id":user.id,
+            "name":user.name,
+            "email":user.email,
+            "age":user.age
+        })
+    return jsonify({
+        "page":pagination.page,
+        "per_page":pagination.per_page,
+        "total": pagination.total,
+        "pages":pagination.pages,
+        "users":user_data
+    })
 if __name__ == "__main__":
     with app.app_context():
         db.create_all()
