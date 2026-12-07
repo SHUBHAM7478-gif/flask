@@ -1,195 +1,171 @@
 from flask import Flask, request, jsonify
-from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy import text
-from dotenv import load_dotenv
-from urllib.parse import quote_plus
-import os
+from pymongo import MongoClient
+from bson import ObjectId
 
-
-load_dotenv()
 
 app = Flask(__name__)
 
-DB_USERNAME=os.getenv("DB_USERNAME")
-DB_PASSWORD=quote_plus(os.getenv("DB_PASSWORD", ""))
-DB_HOST=os.getenv("DB_HOST", "localhost")
-DB_PORT=os.getenv("DB_PORT", "3306")
-DB_NAME=os.getenv("DB_NAME")
+client = MongoClient("mongodb://localhost:27017")
 
+client.admin.command("ping")
 
-DATABASE_URL = (
-    f"mysql+pymysql://"
-    f"{DB_USERNAME}:{DB_PASSWORD}"
-    f"@{DB_HOST}:{DB_PORT}/{DB_NAME}"
-)
+print("MongoDB connected successfully!")
 
-app.config["SQLALCHEMY_DATABASE_URI"]=DATABASE_URL
-db = SQLAlchemy(app)
+db = client['flask_db']
+users_collection = db["users"]
 
-
-class User(db.Model):
-    __tablename__ = "users"
-
-    id = db.Column(db.Integer, primary_key=True)
-    name=db.Column(db.String(100), nullable=False)
-    email=db.Column(db.String(120), nullable=False)
-    age=db.Column(db.Integer)
-
-    orders = db.relationship(
-        "Order",
-        backref= "user",
-        lazy = True
-    )
-
-class Order(db.Model):
-    __tablename__="orders"
-    id = db.Column(db.Integer, primary_key=True)
-    product = db.Column(
-        db.String(100), nullable = False
-    )
-    amount = db.Column(db.Float, nullable = False)
-    user_id = db.Column(
-        db.Integer,
-        db.ForeignKey('users.id'),
-        nullable = False
-    )
-  
 @app.route("/")
 def home():
-    return f"Flask + MYSQL is working"
+    return "Flask is working"
+
+@app.route("/add-user")
+def add_user():
+    user = {
+        "name":"Shubham",
+        "email": "subham123@gmail.com",
+        "age": 21
+    }
+    result =users_collection.insert_one(user)
+    return {
+        "Message":"User inserted successfully",
+        "id": str(result.inserted_id)
+    }
+
 
 @app.route("/users", methods=["POST"])
 def create_user():
     data = request.get_json()
-    name=data.get("name")
-    email=data.get("email")
-    age=data.get("age")
-
-    user = User(
-        name=name,
-         email=email,
-         age = age
-    )
-    db.session.add(user)
-    db.session.commit()
-
+    results = users_collection.insert_one(data)
     return jsonify({
-        'message':"User Created Successfully.",
-        'user_id':user.id
-    }),201
+        "message": "User created successfully",
+        "id": str(results.inserted_id)
+    }), 201
 
-@app.route('/orders', methods=["POST"])
-def create_order():
+@app.route("/users/bulk", methods=["POST"])
+def create_user_bulk():
     data = request.get_json()
-    product = data.get('product')
-    amount = data.get('amount')
-    user_id = data.get('user_id')
+    results = users_collection.insert_many(data)
 
-    order = Order(
-        product = product,
-        amount = amount,
-        user_id = user_id
-    )
-    db.session.add(order)
-    db.session.commit()
+    ids = [str(user_id) for user_id in results.inserted_ids]
+
     return jsonify({
-        "message":'Order Created Sucessfully.',
-        "user_id":order.id
-    }),201
+        "message": "User created successfully",
+        "id": ids
+    }), 201
 
 
-@app.route("/users/<int:user_id>/orders", methods=["GEt"])
-def get_user_order(user_id):
-    user = db.get_or_404(User, user_id)
-    orders = user.orders
-    orders_data = []
-    for order in orders:
-        orders_data.append({
-            "id":order.id,
-            "product":order.product,
-            "amount":order.amount
-        })
-    return jsonify({
-        "user":user.name,
-        "orders":orders_data
-    })
-
-#-----FILTER AND ORDER BY---------
-
-@app.route("/users/filter", methods=["GET"])
-def filter_user():
-    age = request.args.get("age", type=int)
-    users = User.query.filter(
-        User.age>=age
-    ).order_by(
-        User.name.asc()
-    ).all()
-    user_data = []
-    for user in users:
-        user_data.append({
-            "id":user.id,
-            "name":user.name,
-            "email":user.email,
-            "age":user.age 
-        })
-    return jsonify(user_data)
-
-
-# ---------  JOIN  ----
-@app.route('/users/orders', methods=['GET'])
-def user_orders():
-    result = db.session.query(
-        User.name,
-        Order.product,
-        Order.amount
-    ).join(
-        Order,
-        User.id == Order.user_id
-    ).all()
-    data = []
-    for name, product, amount in result:
-        data.append({
-            "user":name,
-            "products":product,
-            "amount":amount
-        })
-    return jsonify(data)
-
-
-#   -- PAGINATION-----
-@app.route('/users/page', methods=["GET"])
+@app.route("/users", methods=["GET"])
 def get_users():
-    page = request.args.get(
-        "page",
-        1,
-        type=int
-    )
-    per_page = request.args.get(
-        "per_page",
-        2,
-        type=int
-    )
-    pagination = User.query.paginate(
-        page=page,
-        per_page=per_page
-    )
-    users = pagination.items
-    user_data = []
+    users = users_collection.find()
+    users_data = []
     for user in users:
-        user_data.append({
-            "id":user.id,
-            "name":user.name,
-            "email":user.email,
-            "age":user.age
+        users_data.append({
+            "id":str(user["_id"]),
+            "name":user["name"],
+            "email": user["email"]
+        })
+    return jsonify(users_data)
+
+@app.route("/users/first", methods=["GET"])
+def get_first_users():
+    user = users_collection.find_one()
+    if user is None:
+        return jsonify({
+            "message":"User not found"
         })
     return jsonify({
-        "page":pagination.page,
-        "per_page":pagination.per_page,
-        "total": pagination.total,
-        "pages":pagination.pages,
-        "users":user_data
+        "id":str(user["_id"]),
+        "name":user["name"],
+        "email":user["email"]
     })
+
+@app.route("/users/<user_id>", methods=["GET"])
+def get_user(user_id):
+    user = users_collection.find_one({
+        "_id":ObjectId(user_id)
+    })
+    if user is None:
+        return jsonify({
+            "message":"user not found."
+        })
+    return jsonify({
+        "id":str(user["_id"]),
+        "name":user["name"],
+        "email":user["email"]
+    })
+
+@app.route('/users/<user_id>', methods=["PUT"])
+def update_user(user_id):
+    user_id = ObjectId(user_id)
+    data = request.get_json()
+
+    result = users_collection.update_one(
+        {"_id": user_id},
+        {"$set": {
+            "name": data.get("name"),
+            "email": data.get("email"),
+            "age": data.get("age")
+        }}
+    )
+
+
+    if result.matched_count==0:
+        return jsonify({
+            "message":"User not Found"
+        }), 404
+    return jsonify({
+        "message":"User update successfully"
+    })
+
+@app.route('/users-update/<user_id>', methods=['PATCH'])
+def user_patch(user_id):
+    user_id = ObjectId(user_id)
+    data = request.get_json()
+    update_data = {}
+
+    if "name" in data:
+        update_data['name']=data['name']
+    if "email" in data:
+        update_data['email']=data['email']
+    if "age" in data:
+        update_data['age']=data['age']
+
+    if not update_data:
+        return jsonify({
+            "messsage":"No data provided for update"
+        })
+    result = users_collection.update_one(
+        {"_id":user_id},
+        {"$set":update_data}
+    )
+    if result.matched_count == 0:
+        return jsonify({
+            "message":"User Not Found"
+        }), 404
+    return jsonify({
+        "message": "Updated successfully!"
+    }), 201
+
+
+
+
+
+@app.route("/users/<user_id>", methods=['DELETE'])
+def delete_users(user_id):
+
+    user = users_collection.delete_one({
+        "_id":ObjectId(user_id)
+    })
+    if user.deleted_count==0:
+        return jsonify({
+            "message":"User not found"
+        }), 404
+    return jsonify({
+        "message":"User Deleted successfully."
+    }), 200
+
+
+# @app.route("/users/delete-many", methods=['DELETE'])
+
 if __name__ == "__main__":
-    with app.app_context():
-        db.create_all()
     app.run(debug=True)
